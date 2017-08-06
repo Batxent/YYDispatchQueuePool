@@ -11,7 +11,7 @@
 
 #import "YYDispatchQueuePool.h"
 #import <UIKit/UIKit.h>
-#import <libkern/OSAtomic.h>
+#import <stdatomic.h>
 
 #define MAX_QUEUE_COUNT 32
 
@@ -41,7 +41,7 @@ typedef struct {
     const char *name;
     void **queues;
     uint32_t queueCount;
-    int32_t counter;
+    _Atomic(int32_t) counter;
 } YYDispatchContext;
 
 static YYDispatchContext *YYDispatchContextCreate(const char *name,
@@ -94,7 +94,7 @@ static void YYDispatchContextRelease(YYDispatchContext *context) {
 }
 
 static dispatch_queue_t YYDispatchContextGetQueue(YYDispatchContext *context) {
-    uint32_t counter = (uint32_t)OSAtomicIncrement32(&context->counter);
+    uint32_t counter = (uint32_t)atomic_fetch_add_explicit(&context->counter, 1, memory_order_relaxed);
     void *queue = context->queues[counter % context->queueCount];
     return (__bridge dispatch_queue_t)(queue);
 }
